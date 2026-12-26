@@ -74,7 +74,9 @@ struct InkSourceReaderApp: App {
 }
 
 struct MainTabView: View {
+    @Environment(AppStore.self) private var store
     @State private var selectedTab: AppTab = .bookshelf
+    @State private var debugReaderBookId: String?
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -94,5 +96,32 @@ struct MainTabView: View {
                 SettingsView()
             }
         }
+        #if DEBUG
+        .onAppear {
+            let args = ProcessInfo.processInfo.arguments
+            if let idx = args.firstIndex(of: "--screenshot-screen"), args.indices.contains(idx + 1) {
+                switch args[idx + 1] {
+                case "bookshelf": selectedTab = .bookshelf
+                case "stats": selectedTab = .stats
+                case "search": selectedTab = .search
+                case "settings": selectedTab = .settings
+                case "reader":
+                    if let first = store.books.first {
+                        debugReaderBookId = first.id
+                    }
+                default: break
+                }
+            }
+        }
+        .fullScreenCover(isPresented: Binding(
+            get: { debugReaderBookId != nil },
+            set: { if !$0 { debugReaderBookId = nil } }
+        )) {
+            if let bid = debugReaderBookId {
+                ReaderView(bookId: bid)
+                    .environment(store)
+            }
+        }
+        #endif
     }
 }
